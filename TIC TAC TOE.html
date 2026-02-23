@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neo-Dark TicTacToe</title>
+    <style>
+        :root {
+            --bg: #05070a;
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+            --accent-x: #00f2fe;
+            --accent-o: #f362e3;
+            --text: #e2e8f0;
+        }
+
+        body {
+            background: radial-gradient(circle at center, #111827 0%, #05070a 100%);
+            color: var(--text);
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        /* UI Elements */
+        #start-screen, #game-ui {
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            padding: 2rem;
+            border-radius: 24px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+        }
+
+        .btn {
+            background: white;
+            color: black;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 0 15px rgba(255,255,255,0.3); }
+
+        /* Game Board */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 90px);
+            grid-template-rows: repeat(3, 90px);
+            gap: 12px;
+            margin: 20px 0;
+        }
+
+        .cell {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .cell:hover { background: rgba(255, 255, 255, 0.08); }
+
+        /* SVG Icon Animations */
+        .icon { width: 50px; height: 50px; fill: none; stroke-width: 6; stroke-linecap: round; }
+        
+        .cross { stroke: var(--accent-x); stroke-dasharray: 100; stroke-dashoffset: 100; animation: draw 0.4s ease forwards; }
+        .ring { stroke: var(--accent-o); stroke-dasharray: 150; stroke-dashoffset: 150; animation: draw 0.5s ease forwards; }
+
+        @keyframes draw { to { stroke-dashoffset: 0; } }
+
+        .score-tag { font-size: 0.8rem; opacity: 0.6; margin-top: 10px; }
+        #status { font-weight: 600; letter-spacing: 1px; color: var(--accent-x); height: 24px; }
+
+        @media (max-width: 400px) { .grid { grid-template-columns: repeat(3, 80px); grid-template-rows: repeat(3, 80px); } }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <h1 style="margin-top:0">Nebula TicTacToe</h1>
+        <button class="btn" onclick="startGame('p2')">Local PvP</button>
+        <button class="btn" onclick="startGame('cpu')">Vs Unbeatable AI</button>
+    </div>
+
+    <div id="game-ui" style="display:none">
+        <div id="status">Your Turn</div>
+        <div class="grid" id="board">
+            <div class="cell" onclick="handleMove(0)"></div>
+            <div class="cell" onclick="handleMove(1)"></div>
+            <div class="cell" onclick="handleMove(2)"></div>
+            <div class="cell" onclick="handleMove(3)"></div>
+            <div class="cell" onclick="handleMove(4)"></div>
+            <div class="cell" onclick="handleMove(5)"></div>
+            <div class="cell" onclick="handleMove(6)"></div>
+            <div class="cell" onclick="handleMove(7)"></div>
+            <div class="cell" onclick="handleMove(8)"></div>
+        </div>
+        <div class="score-tag">
+            Last Game: <span id="last">None</span> | Score: <span id="score">0</span>
+        </div>
+    </div>
+
+    <script>
+        let board = Array(9).fill(null);
+        let human = 'X', ai = 'O';
+        let isP2 = false, currentPlayer = 'X', active = true, score = 0;
+
+        const crossSVG = `<svg class="icon" viewBox="0 0 100 100"><path class="cross" d="M20,20 L80,80 M80,20 L20,80"/></svg>`;
+        const ringSVG = `<svg class="icon" viewBox="0 0 100 100"><circle class="ring" cx="50" cy="50" r="35"/></svg>`;
+
+        function startGame(mode) {
+            isP2 = (mode === 'p2');
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('game-ui').style.display = 'block';
+            reset();
+        }
+
+        function handleMove(idx) {
+            if (!active || board[idx]) return;
+            
+            executeMove(idx, currentPlayer);
+            
+            if (active && !isP2) {
+                active = false; // Lock board during AI turn
+                setTimeout(() => {
+                    let bestMove = minimax(board, ai).index;
+                    executeMove(bestMove, ai);
+                    active = true;
+                }, 400);
+            }
+        }
+
+        function executeMove(idx, player) {
+            board[idx] = player;
+            document.querySelectorAll('.cell')[idx].innerHTML = (player === 'X') ? crossSVG : ringSVG;
+            
+            if (checkWin(board, player)) {
+                endGame(player === 'X' ? (isP2 ? "Player X Wins" : "You Win!") : (isP2 ? "Player O Wins" : "AI Wins"));
+                if(player === 'X') { score++; document.getElementById('score').innerText = score; }
+                return;
+            }
+            if (board.every(s => s !== null)) return endGame("Draw");
+
+            currentPlayer = (currentPlayer === 'X') ? 'O' : 'X';
+            document.getElementById('status').innerText = isP2 ? `Player ${currentPlayer}'s Turn` : "Your Turn";
+        }
+
+        function checkWin(b, p) {
+            const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            return wins.some(s => s.every(i => b[i] === p));
+        }
+
+        function endGame(msg) {
+            active = false;
+            document.getElementById('status').innerText = msg;
+            document.getElementById('last').innerText = msg;
+            setTimeout(reset, 2000);
+        }
+
+        function reset() {
+            board = Array(9).fill(null);
+            currentPlayer = 'X';
+            active = true;
+            document.querySelectorAll('.cell').forEach(c => c.innerHTML = "");
+            document.getElementById('status').innerText = isP2 ? "Player X's Turn" : "Your Turn";
+        }
+
+        // Minimax Algorithm for Hard AI
+        function minimax(newBoard, player) {
+            let availSpots = newBoard.map((v, i) => v === null ? i : null).filter(v => v !== null);
+
+            if (checkWin(newBoard, human)) return {score: -10};
+            if (checkWin(newBoard, ai)) return {score: 10};
+            if (availSpots.length === 0) return {score: 0};
+
+            let moves = [];
+            for (let i = 0; i < availSpots.length; i++) {
+                let move = {};
+                move.index = availSpots[i];
+                newBoard[availSpots[i]] = player;
+
+                if (player === ai) move.score = minimax(newBoard, human).score;
+                else move.score = minimax(newBoard, ai).score;
+
+                newBoard[availSpots[i]] = null;
+                moves.push(move);
+            }
+
+            let bestMove;
+            if (player === ai) {
+                let bestScore = -10000;
+                for(let i = 0; i < moves.length; i++) {
+                    if (moves[i].score > bestScore) { bestScore = moves[i].score; bestMove = i; }
+                }
+            } else {
+                let bestScore = 10000;
+                for(let i = 0; i < moves.length; i++) {
+                    if (moves[i].score < bestScore) { bestScore = moves[i].score; bestMove = i; }
+                }
+            }
+            return moves[bestMove];
+        }
+    </script>
+</body>
+</html>
